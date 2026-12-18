@@ -664,3 +664,144 @@ export function createBlankDialogModel(ownerName = "newdlg", template = "npc") {
     ],
   };
 }
+
+// ---------------------------------------------------------------------------
+// chitin.key V1 builder, sceneplt.2da codec, and Base64 helpers
+// ---------------------------------------------------------------------------
+
+export const FILE_EXT_MAPPING = {
+  "2da": 0x3f4,
+  acm: 0xfff,
+  are: 0x3f2,
+  bam: 0x3e8,
+  bcs: 0x3ef,
+  bs: 0x3e9,
+  bmp: 0x1,
+  chr: 0x3fa,
+  chu: 0x3ea,
+  cre: 0x3f1,
+  dlg: 0x3f3,
+  eff: 0x3f8,
+  fnt: 0x400,
+  gam: 0x3f5,
+  glsl: 0x3f5,
+  gui: 0x402,
+  ids: 0x3f0,
+  ini: 0x802,
+  itm: 0x3ed,
+  mos: 0x3ec,
+  mus: 0xffe,
+  mve: 0x2,
+  ogg: 0x7,
+  plt: 0x6,
+  pro: 0x3fd,
+  pvrz: 0x404,
+  png: 0x40b,
+  res: 0x3fe,
+  spl: 0x3ee,
+  sto: 0x3f6,
+  tis: 0x3eb,
+  toh: 0x407,
+  tot: 0x406,
+  vef: 0x3fc,
+  vvc: 0x3fb,
+  wav: 0x4,
+  wbm: 0x3ff,
+  wed: 0x3e9,
+  wfx: 0x5,
+  wmp: 0x3f7,
+};
+
+/**
+ * Build a binary chitin.key (KEY V1  ) matching cl_toolkit/key_mgr.py byte-for-byte.
+ */
+export function buildChitinKeyBuffer(filenames) {
+  // Python sorted(glob(os.path.join(OVERRIDE_DIR, "*"))) sorts by ASCII/UTF-8 codepoint order
+  const sorted = [...new Set(filenames)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const entries = [];
+  for (const fn of sorted) {
+    const dot = fn.lastIndexOf(".");
+    if (dot <= 0) continue;
+    const stem = fn.slice(0, dot);
+    const ext = fn.slice(dot + 1).toLowerCase();
+    if (stem.length > 8) continue;
+    const typeId = FILE_EXT_MAPPING[ext];
+    if (typeId === undefined) continue;
+    entries.push({ stem, typeId });
+  }
+
+  const out = new Uint8Array(24 + entries.length * 14);
+  const view = new DataView(out.buffer);
+  writeAsciiPadded(out, 0, "KEY V1  ", 8);
+  view.setUint32(8, 0, true);
+  view.setUint32(12, entries.length, true);
+  view.setUint32(16, 0, true);
+  view.setUint32(20, 24, true);
+
+  for (let i = 0; i < entries.length; i++) {
+    const base = 24 + i * 14;
+    writeAsciiPadded(out, base, entries[i].stem, 8);
+    view.setUint16(base + 8, entries[i].typeId, true);
+    view.setUint32(base + 10, 0, true);
+  }
+  return out.buffer;
+}
+
+export function parseScenePlt(text) {
+  const lines = (text || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"));
+  const rules = [];
+  for (const ln of lines.slice(3)) {
+    const parts = ln.split(/\s+/);
+    if (parts.length >= 5) {
+      rules.push({
+        id: parts[0],
+        type: parts[1].toUpperCase(),
+        key: parts[2],
+        state: parts[3],
+        plate: parts[4],
+      });
+    }
+  }
+  return rules;
+}
+
+export function serializeScenePlt(rules) {
+  const pad = (s, n) => String(s).padEnd(n, " ");
+  const lines = [
+    "2DA V1.0",
+    "*",
+    `${pad("", 10)}${pad("TYPE", 12)}${pad("KEY", 12)}${pad("STATE", 8)}PLATE`,
+  ];
+  let idx = 1;
+  for (const r of rules) {
+    const rtype = (r.type || "DIALOG").trim().toUpperCase();
+    const rkey = (r.key || "*").trim();
+    const rstate = (r.state || "*").trim();
+    const plate = (r.plate || "dlgscene").trim();
+    if (!rkey || !plate) continue;
+    lines.push(`${pad(idx, 10)}${pad(rtype, 12)}${pad(rkey, 12)}${pad(rstate, 8)}${plate}`);
+    idx++;
+  }
+  return lines.join("\n") + "\n";
+}
+
+export function bytesToBase64(arrayBufferOrUint8) {
+  const bytes = arrayBufferOrUint8 instanceof Uint8Array ? arrayBufferOrUint8 : new Uint8Array(arrayBufferOrUint8);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+export function base64ToBytes(b64) {
+  const clean = (b64 || "").replace(/\s+/g, "");
+  const bin = atob(clean);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}

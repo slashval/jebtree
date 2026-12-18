@@ -16,6 +16,7 @@ from dlg_codec import (
     load_rich_dialog,
     read_dlg,
     read_tlk,
+    rebuild_chitin_key,
     resolve_clproj_paths,
     save_rich_dialog,
 )
@@ -131,15 +132,24 @@ END
                 if js_file.endswith(".js"):
                     tmp_mjs = os.path.join(tmp, js_file.replace(".js", ".mjs"))
                     with open(os.path.join(js_dir, js_file), "r", encoding="utf-8") as sf, open(tmp_mjs, "w", encoding="utf-8") as df:
-                        src = sf.read().replace(".js?v=4", ".js")
+                        src = sf.read()
+                        for v in ("?v=4", "?v=5"):
+                            src = src.replace(f".js{v}", ".js")
                         df.write(src.replace(".js\";", ".mjs\";").replace(".js';", ".mjs';"))
                     syn = subprocess.run(["node", "--check", tmp_mjs], capture_output=True, text=True)
                     assert syn.returncode == 0, f"Syntax error in {js_file}:\n{syn.stderr}"
 
+            # Verify JS chitin.key builder matches Python rebuild_chitin_key byte-for-byte
+            py_key_path = os.path.join(tmp, "py_chitin.key")
+            rebuild_chitin_key(ovr_dir, py_key_path)
+            ovr_files = sorted(fn for fn in os.listdir(ovr_dir) if os.path.isfile(os.path.join(ovr_dir, fn)))
+
             codec_mjs = os.path.join(tmp, "ie-codec.mjs")
+            ghsync_mjs = os.path.join(tmp, "github-sync.mjs")
             js_test = f"""
 import fs from 'fs';
-import {{ parseTlkBuffer, parseDlgBuffer, serializeDlgWithTlk, serializeTlkBuffer, decompilePortableD, compileDTextClient }} from {json.dumps(codec_mjs)};
+import {{ parseTlkBuffer, parseDlgBuffer, serializeDlgWithTlk, serializeTlkBuffer, decompilePortableD, compileDTextClient, buildChitinKeyBuffer, bytesToBase64, base64ToBytes }} from {json.dumps(codec_mjs)};
+import {{ pushDialogToGitHub }} from {json.dumps(ghsync_mjs)};
 
 const tlkBuf = fs.readFileSync({json.dumps(tlk_path)});
 const dlgBuf = fs.readFileSync({json.dumps(os.path.join(ovr_dir, "bobby01.dlg"))});
@@ -156,11 +166,97 @@ if (reparsed.states[0].text !== 'Balls!' || reparsed.states[1].text !== 'Demons 
   throw new Error('Portable .D roundtrip mismatch');
 }}
 
-dlg.states[0].text = 'JS Roundtrip Works!';
-const outDlg = serializeDlgWithTlk(dlg, tlk.entries);
-const outTlk = serializeTlkBuffer(tlk.lang, tlk.entries);
-fs.writeFileSync({json.dumps(os.path.join(ovr_dir, "jsout.dlg"))}, Buffer.from(outDlg));
-fs.writeFileSync({json.dumps(os.path.join(proj_dir, "jsout.tlk"))}, Buffer.from(outTlk));
+// 1. Byte-for-byte chitin.key verification
+const jsKeyBuf = Buffer.from(buildChitinKeyBuffer({json.dumps(ovr_files)}));
+const pyKeyBuf = fs.readFileSync({json.dumps(py_key_path)});
+if (!jsKeyBuf.equals(pyKeyBuf)) throw new Error('JS chitin.key does not match Python rebuild_chitin_key!');
+
+// 2. End-to-end mocked GitHub atomic multi-file push test (including "hhhh" edit!)
+const blobs = {{
+  'blob_tlk': {{ content: bytesToBase64(tlkBuf), encoding: 'base64' }},
+  'blob_cfg': {{ content: Buffer.from(JSON.stringify({{ id: 'scl' }})).toString('base64'), encoding: 'base64' }},
+}};
+let createdTree = null;
+let blobSeq = 0;
+const mockFetch = async (url, opts = {{}}) => {{
+  const method = (opts.method || 'GET').toUpperCase();
+  const body = opts.body ? JSON.parse(opts.body) : null;
+  if (url.endsWith('/git/ref/heads/main') && method === 'GET') {{
+    return {{ ok: true, status: 200, json: async () => ({{ object: {{ sha: 'head_1' }} }}) }};
+  }}
+  if (url.endsWith('/git/commits/head_1')) {{
+    return {{ ok: true, status: 200, json: async () => ({{ tree: {{ sha: 'tree_1' }} }}) }};
+  }}
+  if (url.includes('/git/trees/tree_1')) {{
+    return {{
+      ok: true,
+      status: 200,
+      json: async () => ({{
+        tree: [
+          {{ path: 'projects/scl/dialog.tlk', type: 'blob', sha: 'blob_tlk' }},
+          {{ path: 'projects/scl/override/bobby01.dlg', type: 'blob', sha: 'blob_dlg_old' }},
+          {{ path: 'game/override/project_config.json', type: 'blob', sha: 'blob_cfg' }},
+          {{ path: 'game/override/bobby01.dlg', type: 'blob', sha: 'blob_dlg_old' }},
+        ],
+      }}),
+    }};
+  }}
+  if (url.includes('/git/blobs/blob_tlk')) {{
+    return {{ ok: true, status: 200, json: async () => blobs['blob_tlk'] }};
+  }}
+  if (url.includes('/git/blobs/blob_cfg')) {{
+    return {{ ok: true, status: 200, json: async () => blobs['blob_cfg'] }};
+  }}
+  if (url.endsWith('/git/blobs') && method === 'POST') {{
+    const sha = 'new_blob_' + (++blobSeq);
+    blobs[sha] = body;
+    return {{ ok: true, status: 201, json: async () => ({{ sha }}) }};
+  }}
+  if (url.endsWith('/git/trees') && method === 'POST') {{
+    createdTree = body.tree;
+    return {{ ok: true, status: 201, json: async () => ({{ sha: 'tree_2' }}) }};
+  }}
+  if (url.endsWith('/git/commits') && method === 'POST') {{
+    return {{ ok: true, status: 201, json: async () => ({{ sha: 'commit_2' }}) }};
+  }}
+  if (url.endsWith('/git/refs/heads/main') && method === 'PATCH') {{
+    return {{ ok: true, status: 200, json: async () => ({{ object: {{ sha: body.sha }} }}) }};
+  }}
+  throw new Error('Unexpected mock fetch: ' + method + ' ' + url);
+}};
+
+const edited = JSON.parse(JSON.stringify(dlg));
+edited.states[0].transitions[0].text = 'hhhh';
+const pushRes = await pushDialogToGitHub({{
+  owner: 'slashval',
+  repo: 'cl',
+  branch: 'main',
+  token: 'test_token',
+  projectId: 'scl',
+  dlgName: 'bobby01',
+  dlgData: edited,
+  commitMessage: 'Test hhhh edit',
+  fetchImpl: mockFetch,
+}});
+if (!pushRes.ok || !pushRes.syncedGameRuntime) throw new Error('Expected game runtime sync in atomic commit');
+const paths = new Set(createdTree.map((e) => e.path));
+for (const reqPath of [
+  'projects/scl/dialog.tlk',
+  'projects/scl/override/bobby01.dlg',
+  'projects/scl/override/source/bobby01.d',
+  'game/dialog.tlk',
+  'game/override/bobby01.dlg',
+  'game/override/source/bobby01.d',
+  'game/chitin.key',
+]) {{
+  if (!paths.has(reqPath)) throw new Error('Missing path in atomic commit: ' + reqPath);
+}}
+
+// Write the committed game/override/bobby01.dlg and game/dialog.tlk to disk so Python verifies "hhhh" (zero <#153>!)
+const dlgBlob = blobs[createdTree.find((e) => e.path === 'game/override/bobby01.dlg').sha];
+const tlkBlob = blobs[createdTree.find((e) => e.path === 'game/dialog.tlk').sha];
+fs.writeFileSync({json.dumps(os.path.join(ovr_dir, "jsout.dlg"))}, Buffer.from(base64ToBytes(dlgBlob.content)));
+fs.writeFileSync({json.dumps(os.path.join(proj_dir, "jsout.tlk"))}, Buffer.from(base64ToBytes(tlkBlob.content)));
 console.log('JS_CODEC_OK');
 """
             res = subprocess.run(
@@ -172,13 +268,14 @@ console.log('JS_CODEC_OK');
             assert res.returncode == 0, f"Node test failed:\n{res.stderr}"
             assert "JS_CODEC_OK" in res.stdout
 
-            # Verify Python reads the JS-written binary .dlg & .tlk cleanly!
+            # Verify Python reads the atomically committed binary .dlg & .tlk cleanly with "hhhh"!
             js_loaded = load_rich_dialog(
                 os.path.join(ovr_dir, "jsout.dlg"),
                 tlk_path=os.path.join(proj_dir, "jsout.tlk"),
                 override_dir=ovr_dir,
             )
-            assert js_loaded["dlg"]["states"][0]["text"] == "JS Roundtrip Works!"
+            assert js_loaded["dlg"]["states"][0]["text"] == "Balls!"
+            assert js_loaded["dlg"]["states"][0]["transitions"][0]["text"] == "hhhh"
             assert js_loaded["dlg"]["states"][1]["text"] == "Demons in the basement."
         finally:
             httpd.shutdown()

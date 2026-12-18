@@ -5,7 +5,19 @@
  * the optional local Python server (./jebtree).
  */
 
-import { FlowchartCanvas } from "./canvas.js?v=4";
+import { FlowchartCanvas } from "./canvas.js?v=5";
+import {
+  DEFAULT_GH_BRANCH,
+  DEFAULT_GH_OWNER,
+  DEFAULT_GH_REPO,
+  getSavedRepoConfig,
+  getSavedToken,
+  listGitHubProjects,
+  loadGitHubDialogFile,
+  loadGitHubProjectBundle,
+  pushDialogToGitHub,
+  saveToken,
+} from "./github-sync.js?v=5";
 import {
   compileDTextClient,
   createBlankDialogModel,
@@ -15,7 +27,7 @@ import {
   parseTlkBuffer,
   serializeDlgWithTlk,
   serializeTlkBuffer,
-} from "./ie-codec.js?v=4";
+} from "./ie-codec.js?v=5";
 import {
   REPLY_H,
   REPLY_W,
@@ -25,12 +37,9 @@ import {
   isInternalTarget,
   replyNodeId,
   stateNodeId,
-} from "./layout.js?v=4";
-import { DialogPlaytester } from "./playtester.js?v=4";
+} from "./layout.js?v=5";
+import { DialogPlaytester } from "./playtester.js?v=5";
 
-const GITHUB_OWNER = "slashval";
-const GITHUB_REPO = "cl";
-const GITHUB_BRANCH = "main";
 const DRAFT_KEY = "jebtree:drafts:v2";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -185,11 +194,13 @@ class JebTreeApp {
       }
       const snapshot = {
         activeName: this.getActivePage()?.name || "",
+        projectId: this.activeProject?.id || "",
         projectTitle: this.activeProject?.title || "",
         pages: this.pages.map((p) => ({
           name: p.name,
           sourceType: p.sourceType === "project" ? "local" : p.sourceType,
-          githubId: p.githubId || "",
+          githubId: p.githubId || this.activeProject?.id || "scl",
+          repoPath: p.repoPath || "",
           dlg: p.dlg,
           positions: p.positions,
           dirty: p.dirty,
@@ -207,11 +218,22 @@ class JebTreeApp {
       if (!raw) return false;
       const snap = JSON.parse(raw);
       if (!snap || !Array.isArray(snap.pages) || !snap.pages.length) return false;
+      if (snap.projectId && !this.activeProject) {
+        this.activeProject = {
+          source: "github",
+          id: snap.projectId,
+          title: snap.projectTitle || snap.projectId,
+          dialogs: [],
+          scene_plates: [],
+          sounds: [],
+        };
+      }
       for (const sp of snap.pages) {
         const page = this._upsertPage({
           name: sp.name,
           sourceType: sp.sourceType || "local",
-          githubId: sp.githubId || "",
+          githubId: sp.githubId || snap.projectId || "scl",
+          repoPath: sp.repoPath || `projects/${sp.githubId || snap.projectId || "scl"}/override/${sp.name}.dlg`,
           dlg: sp.dlg,
         });
         if (sp.positions) page.positions = sp.positions;
@@ -226,119 +248,51 @@ class JebTreeApp {
   }
 
   // -------------------------------------------------------------------------
-  // Source 1: Load Live from GitHub (slashval/cl) — 1-click on GitHub Pages!
+  // Source 1: Load Live from GitHub (slashval/cl) — Always Latest Commit SHA!
   // -------------------------------------------------------------------------
 
   async loadFromGitHub({ openDefault = false, projectId = "scl", silent = false } = {}) {
     try {
       if (!silent) this.toast("Loading…");
-      let projects = [];
-      try {
-        const listResp = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/projects?ref=${GITHUB_BRANCH}`);
-        if (listResp.ok) {
-          const entries = await listResp.json();
-          const clprojs = entries.filter((e) => e.type === "file" && e.name.endsWith(".clproj"));
-          for (const f of clprojs) {
-            const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/projects/${encodeURIComponent(f.name)}`;
-            try {
-              const meta = await (await fetch(rawUrl)).json();
-              projects.push({
-                id: meta.id || f.name.replace(/\.clproj$/i, ""),
-                file: f.name,
-                title: meta.title || f.name,
-                author: meta.author || "",
-                source: "github",
-                meta,
-              });
-            } catch {
-              // skip unreadable
-            }
-          }
-        }
-      } catch {
-        // fallback below
-      }
-
-      // Fallback straight to raw GitHub if API is rate-limited
-      if (!projects.length) {
-        const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/projects/scl.clproj`;
-        const meta = await (await fetch(rawUrl)).json();
-        projects = [{ id: meta.id || "scl", file: "scl.clproj", title: meta.title || "Supernatural", author: meta.author || "", source: "github", meta }];
-      }
-
+      const cfg = getSavedRepoConfig();
+      const { projects, snap } = await listGitHubProjects({ ...cfg, token: getSavedToken() });
       this.githubProjects = projects;
       const chosen = projects.find((p) => p.id === projectId) || projects[0];
       if (!chosen) throw new Error("No projects found.");
 
-      await this.openGitHubProject(chosen, { autoOpen: openDefault });
+      await this.openGitHubProject(chosen, { autoOpen: openDefault, snap });
       this.renderOpenModal();
     } catch (err) {
       if (!silent) this.toast(`Load failed: ${err.message}`, true);
     }
   }
 
-  async openGitHubProject(projEntry, { autoOpen = false } = {}) {
-    const id = projEntry.id;
-    const baseRaw = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/projects/${encodeURIComponent(id)}`;
-
-    let tlkParsed = { lang: 0, entries: [] };
-    try {
-      const tlkResp = await fetch(`${baseRaw}/dialog.tlk`);
-      if (tlkResp.ok) {
-        tlkParsed = parseTlkBuffer(await tlkResp.arrayBuffer());
-        this.localTlk = { ...tlkParsed, filename: "dialog.tlk" };
-      }
-    } catch {
-      // continue without tlk
-    }
-
-    let dialogs = [];
-    let plates = [];
-    try {
-      const ovrResp = await fetch(
-        `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/projects/${encodeURIComponent(id)}/override?ref=${GITHUB_BRANCH}`
-      );
-      if (ovrResp.ok) {
-        const ovrFiles = await ovrResp.json();
-        dialogs = ovrFiles
-          .filter((f) => f.type === "file" && f.name.toLowerCase().endsWith(".dlg"))
-          .map((f) => ({
-            file: f.name,
-            name: f.name.replace(/\.dlg$/i, "").toLowerCase(),
-            rawUrl: `${baseRaw}/override/${encodeURIComponent(f.name)}`,
-          }));
-        plates = ovrFiles
-          .filter((f) => f.type === "file" && f.name.toLowerCase().endsWith(".png") && !f.name.toLowerCase().startsWith("cursor"))
-          .map((f) => f.name.replace(/\.png$/i, ""));
-      }
-    } catch {
-      // fallback below
-    }
-
-    if (!dialogs.length && id === "scl") {
-      dialogs = ["npc01.dlg", "uncpp.dlg"].map((file) => ({
-        file,
-        name: file.replace(/\.dlg$/i, ""),
-        rawUrl: `${baseRaw}/override/${file}`,
-      }));
-      plates = ["dlgscene"];
-    }
+  async openGitHubProject(projEntry, { autoOpen = false, snap = null } = {}) {
+    const cfg = getSavedRepoConfig();
+    const bundle = await loadGitHubProjectBundle(projEntry, {
+      ...cfg,
+      token: getSavedToken(),
+      snap,
+    });
+    this.localTlk = { ...bundle.tlk, filename: "dialog.tlk" };
 
     this.activeProject = {
       source: "github",
-      id,
+      id: projEntry.id,
       title: projEntry.title,
       author: projEntry.author,
       dialog_view: projEntry.meta?.dialog_view || {},
-      githubBaseUrl: baseRaw,
-      dialogs,
-      scene_plates: plates,
+      githubBaseUrl: bundle.githubBaseUrl,
+      headSha: bundle.headSha,
+      scenePltRules: bundle.scenePltRules,
+      dialogs: bundle.dialogs,
+      scene_plates: bundle.plates,
       sounds: [],
     };
 
-    if (autoOpen && dialogs.length) {
-      for (let i = 0; i < Math.min(2, dialogs.length); i++) {
-        await this.openGitHubDialog(dialogs[i], { activate: i === 0 });
+    if (autoOpen && bundle.dialogs.length) {
+      for (let i = 0; i < Math.min(2, bundle.dialogs.length); i++) {
+        await this.openGitHubDialog(bundle.dialogs[i], { activate: i === 0 });
       }
       this.closeAllModals();
       this.toast(`Loaded ${projEntry.title}`);
@@ -347,21 +301,27 @@ class JebTreeApp {
   }
 
   async openGitHubDialog(dlgInfo, { activate = true, forceReload = false } = {}) {
-    const existing = this.pages.find((p) => p.sourceType === "github" && p.name === dlgInfo.name && p.githubId === this.activeProject?.id);
+    const projId = this.activeProject?.id || "scl";
+    const existing = this.pages.find(
+      (p) => (p.sourceType === "github" || p.sourceType === "local") && p.name === dlgInfo.name && (p.githubId || projId) === projId
+    );
     if (existing && !forceReload) {
       if (activate) this.activatePage(existing.id);
       return existing;
     }
-    const resp = await fetch(dlgInfo.rawUrl, { cache: "no-store" });
-    if (!resp.ok) throw new Error(`Failed to fetch ${dlgInfo.file}`);
-    const buf = await resp.arrayBuffer();
-    const dlg = parseDlgBuffer(buf, this.localTlk.entries.length ? this.localTlk.entries : null);
+    const cfg = getSavedRepoConfig();
+    const dlg = await loadGitHubDialogFile(dlgInfo, {
+      ...cfg,
+      token: getSavedToken(),
+      tlkEntries: this.localTlk.entries,
+      scenePltRules: this.activeProject?.scenePltRules || [],
+    });
     const page = this._upsertPage({
       existingPage: existing,
       name: dlgInfo.name,
       sourceType: "github",
-      githubId: this.activeProject?.id || "scl",
-      rawUrl: dlgInfo.rawUrl,
+      githubId: projId,
+      repoPath: dlgInfo.repoPath,
       dlg,
     });
     if (activate) {
@@ -657,7 +617,7 @@ class JebTreeApp {
   // Page Management
   // -------------------------------------------------------------------------
 
-  _upsertPage({ existingPage, name, sourceType, projectPath, diskPath, tlkPath, githubId, rawUrl, fileHandle, folderProjectId, dlg }) {
+  _upsertPage({ existingPage, name, sourceType, projectPath, diskPath, tlkPath, githubId, repoPath, fileHandle, folderProjectId, dlg }) {
     const clean = (name || "scene").replace(/\.dlg$/i, "").toLowerCase();
     const positions = computeAutoLayout(dlg, clean);
     if (existingPage) {
@@ -666,6 +626,8 @@ class JebTreeApp {
       existingPage.dirty = false;
       existingPage.undoStack = [];
       existingPage.redoStack = [];
+      if (repoPath) existingPage.repoPath = repoPath;
+      if (githubId) existingPage.githubId = githubId;
       if (existingPage.selected.state >= dlg.states.length) existingPage.selected = { state: 0, reply: -1 };
       return existingPage;
     }
@@ -677,7 +639,7 @@ class JebTreeApp {
       diskPath: diskPath || "",
       tlkPath: tlkPath || "",
       githubId: githubId || "",
-      rawUrl: rawUrl || "",
+      repoPath: repoPath || "",
       fileHandle: fileHandle || null,
       folderProjectId: folderProjectId || "",
       dlg,
@@ -801,28 +763,126 @@ class JebTreeApp {
       }
     }
 
-    // 3. Static browser / Mobile: auto-saved + clean Download modal
+    // 3. Static browser / Mobile: open Save / Push to GitHub modal
     this.saveDraftsToStorage();
+    this._prepareSaveModal(page);
     this.openModal("#modal-save");
+  }
+
+  _prepareSaveModal(page) {
+    const cfg = getSavedRepoConfig();
+    const projId = page.githubId || this.activeProject?.id || "scl";
+    $("#gh-target-label").textContent = `${cfg.owner}/${cfg.repo} · ${projId}`;
+    $("#inp-commit-msg").value = "";
+    $("#inp-commit-msg").placeholder = `Update ${page.name}.dlg`;
+    const tok = getSavedToken();
+    const st = $("#gh-token-status");
+    const tokDetails = $("#gh-token-details");
+    const tokInput = $("#inp-gh-token");
+    if (tokInput) tokInput.value = tok ? "••••••••••••••••" : "";
+    if (st) {
+      st.textContent = tok ? "Connected ✓" : "Token needed";
+      st.classList.toggle("is-ok", Boolean(tok));
+    }
+    if (tokDetails) tokDetails.open = !tok;
+  }
+
+  async ensureFreshTlkForExport(page) {
+    if (this.localTlk.entries.length) return;
+    try {
+      const cfg = getSavedRepoConfig();
+      const projId = page?.githubId || this.activeProject?.id || "scl";
+      const bundle = await loadGitHubProjectBundle({ id: projId, title: projId }, { ...cfg, token: getSavedToken() });
+      if (bundle.tlk?.entries?.length) {
+        this.localTlk = { ...bundle.tlk, filename: "dialog.tlk" };
+      }
+    } catch {
+      // proceed with whatever localTlk we have
+    }
+  }
+
+  async pushActiveSceneToGitHub() {
+    const page = this.getActivePage();
+    if (!page) return;
+    const token = getSavedToken();
+    if (!token) {
+      $("#gh-token-details").open = true;
+      $("#inp-gh-token").focus();
+      this.toast("Paste your GitHub token and tap Save", true);
+      return;
+    }
+
+    const btn = $("#btn-push-github");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Pushing…";
+    }
+    try {
+      const cfg = getSavedRepoConfig();
+      const projectId = page.githubId || this.activeProject?.id || "scl";
+      const res = await pushDialogToGitHub({
+        ...cfg,
+        token,
+        projectId,
+        dlgName: page.name,
+        dlgData: page.dlg,
+        commitMessage: $("#inp-commit-msg").value,
+      });
+
+      this.localTlk = { lang: res.tlkLang, entries: res.tlkEntries, filename: "dialog.tlk" };
+      page.dlg = res.dlgData;
+      page.sourceType = "github";
+      page.githubId = projectId;
+      page.repoPath = `projects/${projectId}/override/${page.name}.dlg`;
+      page.dirty = false;
+      this.saveDraftsToStorage();
+      this.renderAll();
+      this.closeAllModals();
+      this.toast(`Pushed ${page.name}.dlg to GitHub!`);
+    } catch (err) {
+      this.toast(err.message, true);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Push to GitHub";
+      }
+    }
   }
 
   async reloadActiveScene() {
     const page = this.getActivePage();
     if (!page) return;
-    if (page.dirty && !confirm(`Discard your unsaved changes in "${page.name}" and reload?`)) return;
+    if (page.dirty && !confirm(`Discard unsaved changes in "${page.name}" and reload latest?`)) return;
 
     try {
       if (this.serverAvailable && page.sourceType === "server") {
         await this.openServerDialog(page.name, { activate: true, forceReload: true });
         this.toast(`Reloaded ${page.name}.dlg`);
-      } else if (page.sourceType === "github" && page.rawUrl) {
-        await this.openGitHubDialog({ name: page.name, file: `${page.name}.dlg`, rawUrl: page.rawUrl }, { activate: true, forceReload: true });
-        this.toast(`Reloaded ${page.name}.dlg from GitHub`);
       } else if (page.sourceType === "folder" && page.fileHandle) {
         await this.openFolderDialog({ name: page.name, handle: page.fileHandle }, { activate: true, forceReload: true });
-        this.toast(`Reloaded ${page.name}.dlg from folder`);
+        this.toast(`Reloaded ${page.name}.dlg`);
       } else {
-        this.toast("Local draft — use Undo or re-open the original file to reset.");
+        // Pull fresh HEAD commit from GitHub (updates dialog.tlk + .dlg!)
+        this.toast("Loading latest from GitHub…");
+        const cfg = getSavedRepoConfig();
+        const projId = page.githubId || this.activeProject?.id || "scl";
+        const bundle = await loadGitHubProjectBundle(
+          { id: projId, title: this.activeProject?.title || projId, meta: {} },
+          { ...cfg, token: getSavedToken() }
+        );
+        this.localTlk = { ...bundle.tlk, filename: "dialog.tlk" };
+        if (this.activeProject) {
+          this.activeProject.dialogs = bundle.dialogs;
+          this.activeProject.headSha = bundle.headSha;
+          this.activeProject.scenePltRules = bundle.scenePltRules;
+        }
+        const match = bundle.dialogs.find((d) => d.name === page.name);
+        if (!match) {
+          this.toast(`${page.name}.dlg is not on GitHub yet — push it first.`, true);
+          return;
+        }
+        await this.openGitHubDialog(match, { activate: true, forceReload: true });
+        this.toast(`Loaded latest ${page.name}.dlg`);
       }
     } catch (err) {
       this.toast(`Reload failed: ${err.message}`, true);
@@ -1708,7 +1768,24 @@ class JebTreeApp {
       this.closeAllModals();
     });
 
-    // Save / Download Modal buttons
+    // Save / Push to GitHub / Download Modal buttons
+    $("#btn-push-github")?.addEventListener("click", () => this.pushActiveSceneToGitHub());
+    $("#btn-save-token")?.addEventListener("click", () => {
+      const inp = $("#inp-gh-token");
+      const raw = (inp.value || "").trim();
+      if (raw === "••••••••••••••••") {
+        this.toast("Token already saved");
+        return;
+      }
+      saveToken(raw);
+      const page = this.getActivePage();
+      if (page) this._prepareSaveModal(page);
+      this.toast(raw ? "GitHub token saved" : "GitHub token cleared");
+    });
+    $("#inp-gh-token")?.addEventListener("focus", () => {
+      const inp = $("#inp-gh-token");
+      if (inp.value === "••••••••••••••••") inp.value = "";
+    });
     $("#btn-dl-portable-d")?.addEventListener("click", () => {
       const page = this.getActivePage();
       if (!page) return;
@@ -1720,18 +1797,20 @@ class JebTreeApp {
       this.closeAllModals();
       this.toast(`Downloaded ${page.name}.d`);
     });
-    $("#btn-dl-dlg")?.addEventListener("click", () => {
+    $("#btn-dl-dlg")?.addEventListener("click", async () => {
       const page = this.getActivePage();
       if (!page) return;
+      await this.ensureFreshTlkForExport(page);
       const tlkCopy = clone(this.localTlk.entries);
       const buf = serializeDlgWithTlk(clone(page.dlg), tlkCopy);
       this.localTlk.entries = tlkCopy;
       downloadBlob(new Blob([buf], { type: "application/octet-stream" }), `${page.name}.dlg`);
-      this.toast(`Downloaded ${page.name}.dlg`);
+      this.toast(`Downloaded ${page.name}.dlg (also download dialog.tlk!)`);
     });
-    $("#btn-dl-tlk")?.addEventListener("click", () => {
+    $("#btn-dl-tlk")?.addEventListener("click", async () => {
       const page = this.getActivePage();
       if (!page) return;
+      await this.ensureFreshTlkForExport(page);
       const tlkCopy = clone(this.localTlk.entries);
       serializeDlgWithTlk(clone(page.dlg), tlkCopy);
       this.localTlk.entries = tlkCopy;

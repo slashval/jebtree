@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>JebTree</title>
-  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/styles.css?v=5" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -280,7 +280,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Save / Download -->
+  <!-- MODAL: Save / Push to GitHub -->
   <div id="modal-save" class="modal-backdrop" hidden>
     <div class="modal-dialog modal-sm">
       <div class="modal-header">
@@ -288,18 +288,46 @@
         <button type="button" class="btn btn-xs btn-ghost modal-close">✕</button>
       </div>
       <div class="modal-body">
-        <button type="button" id="btn-dl-portable-d" class="save-option is-recommended">
-          <strong>Download .d</strong>
-          <span>Single script file</span>
-        </button>
-        <button type="button" id="btn-dl-dlg" class="save-option">
-          <strong>Download .dlg</strong>
-          <span>Dialog binary</span>
-        </button>
-        <button type="button" id="btn-dl-tlk" class="save-option">
-          <strong>Download dialog.tlk</strong>
-          <span>Text table</span>
-        </button>
+        <div class="gh-push-box">
+          <div class="gh-target-row">
+            <strong id="gh-target-label">slashval/cl · scl</strong>
+            <span id="gh-token-status" class="gh-status">Token needed</span>
+          </div>
+
+          <input type="text" id="inp-commit-msg" class="input" placeholder="Note (e.g. Update Bobby dialog)" />
+          <button type="button" id="btn-push-github" class="btn btn-primary btn-lg btn-full">Push to GitHub</button>
+
+          <details id="gh-token-details" class="token-box">
+            <summary class="token-summary">GitHub Token</summary>
+            <div class="token-body">
+              <div class="token-row">
+                <input type="password" id="inp-gh-token" class="input mono" placeholder="github_pat_…" autocomplete="off" />
+                <button type="button" id="btn-save-token" class="btn btn-sm btn-subtle">Save</button>
+              </div>
+              <a class="token-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">
+                Create token ↗ (slashval/cl · Contents: Read &amp; write)
+              </a>
+            </div>
+          </details>
+        </div>
+
+        <details class="advanced-box">
+          <summary class="advanced-summary">Download Files</summary>
+          <div class="advanced-body">
+            <button type="button" id="btn-dl-portable-d" class="save-option">
+              <strong>Download .d</strong>
+              <span>Single file</span>
+            </button>
+            <button type="button" id="btn-dl-dlg" class="save-option">
+              <strong>Download .dlg</strong>
+              <span>Pair with dialog.tlk</span>
+            </button>
+            <button type="button" id="btn-dl-tlk" class="save-option">
+              <strong>Download dialog.tlk</strong>
+              <span>Text table</span>
+            </button>
+          </div>
+        </details>
       </div>
     </div>
   </div>
@@ -321,6 +349,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=4"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ import {
   isInternalTarget,
   replyNodeId,
   stateNodeId,
-} from "./layout.js?v=4";
+} from "./layout.js?v=5";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
