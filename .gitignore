@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Local design reference images / PSD kept off the GitHub Pages repo
+mockup.psd
+mockup.png
+example1.png
+example2.png
+ctools-dialogeditor.png
+ctools-playtest.png
