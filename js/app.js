@@ -5,7 +5,7 @@
  * the optional local Python server (./jebtree).
  */
 
-import { FlowchartCanvas } from "./canvas.js";
+import { FlowchartCanvas } from "./canvas.js?v=4";
 import {
   compileDTextClient,
   createBlankDialogModel,
@@ -15,7 +15,7 @@ import {
   parseTlkBuffer,
   serializeDlgWithTlk,
   serializeTlkBuffer,
-} from "./ie-codec.js";
+} from "./ie-codec.js?v=4";
 import {
   REPLY_H,
   REPLY_W,
@@ -25,8 +25,8 @@ import {
   isInternalTarget,
   replyNodeId,
   stateNodeId,
-} from "./layout.js";
-import { DialogPlaytester } from "./playtester.js";
+} from "./layout.js?v=4";
+import { DialogPlaytester } from "./playtester.js?v=4";
 
 const GITHUB_OWNER = "slashval";
 const GITHUB_REPO = "cl";
@@ -137,11 +137,18 @@ class JebTreeApp {
     if (restored) {
       this.renderAll();
       setTimeout(() => this.canvas.fitToView(), 30);
-      this.toast("Restored your previous draft");
       return;
     }
 
-    this.renderAll();
+    // 3. No draft yet: open directly into the live graph view (try Supernatural repo, fallback to blank scene)
+    try {
+      await this.loadFromGitHub({ openDefault: true, silent: true });
+      if (this.pages.length) return;
+    } catch {
+      // fallback below
+    }
+
+    await this.createNewScene("scene01", "npc");
   }
 
   toast(msg, isError = false) {
@@ -222,9 +229,9 @@ class JebTreeApp {
   // Source 1: Load Live from GitHub (slashval/cl) — 1-click on GitHub Pages!
   // -------------------------------------------------------------------------
 
-  async loadFromGitHub({ openDefault = false, projectId = "scl" } = {}) {
+  async loadFromGitHub({ openDefault = false, projectId = "scl", silent = false } = {}) {
     try {
-      this.toast("Loading…");
+      if (!silent) this.toast("Loading…");
       let projects = [];
       try {
         const listResp = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/projects?ref=${GITHUB_BRANCH}`);
@@ -266,7 +273,7 @@ class JebTreeApp {
       await this.openGitHubProject(chosen, { autoOpen: openDefault });
       this.renderOpenModal();
     } catch (err) {
-      this.toast(`Load failed: ${err.message}`, true);
+      if (!silent) this.toast(`Load failed: ${err.message}`, true);
     }
   }
 
@@ -1176,7 +1183,6 @@ class JebTreeApp {
   renderAll() {
     const page = this.getActivePage();
     const hasPage = Boolean(page);
-    $("#empty-canvas").hidden = hasPage;
     $("#project-badge").textContent = this.activeProject
       ? this.activeProject.title
       : page
@@ -1475,7 +1481,7 @@ class JebTreeApp {
   // -------------------------------------------------------------------------
 
   _bindUI() {
-    // Open / Welcome buttons
+    // Open buttons
     $("#btn-open")?.addEventListener("click", () => {
       this.renderOpenModal();
       this.openModal("#modal-open");
@@ -1484,41 +1490,18 @@ class JebTreeApp {
       this.renderOpenModal();
       this.openModal("#modal-open");
     });
-    $("#btn-welcome-open")?.addEventListener("click", () => {
-      this.renderOpenModal();
-      this.openModal("#modal-open");
-    });
-    $("#btn-welcome-github")?.addEventListener("click", async () => {
-      const btn = $("#btn-welcome-github");
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Loading…";
-      }
-      try {
-        await this.loadFromGitHub({ openDefault: true });
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Load Game";
-        }
-      }
-    });
     $("#btn-src-github")?.addEventListener("click", () => this.loadFromGitHub({ openDefault: false }));
     $("#btn-src-folder")?.addEventListener("click", () => this.openProjectFolder());
     $("#btn-src-files")?.addEventListener("click", () => $("#inp-local-files").click());
     $("#inp-local-files")?.addEventListener("change", (e) => this.handleLocalFiles(e.target.files));
     $("#inp-local-folder")?.addEventListener("change", (e) => this.handleLocalFiles(e.target.files));
 
-    // Welcome + New Scene
+    // New Scene
     const openNewModal = () => {
       $("#inp-new-name").value = "";
       this.openModal("#modal-new");
       setTimeout(() => $("#inp-new-name").focus(), 40);
     };
-    $("#btn-welcome-new")?.addEventListener("click", async () => {
-      await this.createNewScene("scene01", "blank");
-      this.focusTextEditor(0, -1);
-    });
     $("#btn-new-scene")?.addEventListener("click", openNewModal);
     $("#form-new")?.addEventListener("submit", async (e) => {
       e.preventDefault();

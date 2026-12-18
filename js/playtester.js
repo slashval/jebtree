@@ -3,7 +3,7 @@
  * Lets anyone read and click through their dialog scene just like playing the game.
  */
 
-import { isInternalTarget } from "./layout.js";
+import { isInternalTarget } from "./layout.js?v=4";
 
 function escapeHtml(s) {
   return (s || "")

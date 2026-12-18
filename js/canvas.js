@@ -8,7 +8,7 @@ import {
   isInternalTarget,
   replyNodeId,
   stateNodeId,
-} from "./layout.js";
+} from "./layout.js?v=4";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -351,7 +351,7 @@ export class FlowchartCanvas {
   }
 
   _onPointerDown(e) {
-    if (e.target.closest(".insert-pill, .zoom-pill, .empty-canvas")) return;
+    if (e.target.closest(".insert-pill, .zoom-pill")) return;
 
     const addBtn = e.target.closest(".node-quick-add");
     if (addBtn) {

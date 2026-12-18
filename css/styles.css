@@ -600,41 +600,6 @@ textarea {
   margin: 0 2px;
 }
 
-/* Minimal Welcome Card */
-
-.empty-canvas {
-  position: absolute;
-  inset: 0;
-  z-index: 22;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(12, 16, 23, 0.78);
-  backdrop-filter: blur(6px);
-}
-
-.welcome-card {
-  width: 100%;
-  max-width: 320px;
-  text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border-hi);
-  border-radius: 16px;
-  padding: 24px 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-}
-
-.welcome-card h1 {
-  margin: 0 0 18px;
-  font-size: 20px;
-}
-
-.welcome-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 /* ==========================================================================
    Pages / Scenes Strip
    ========================================================================== */

@@ -109,6 +109,8 @@ END
                 html = r.read().decode()
                 assert "JebTree" in html and "Load Game" in html
                 assert "connect-banner" not in html
+                assert "empty-canvas" not in html
+                assert "welcome-card" not in html
 
             # Create new .dlg via API (must not touch .clproj)
             clproj_before = open(clproj_path, "rb").read()
@@ -129,7 +131,8 @@ END
                 if js_file.endswith(".js"):
                     tmp_mjs = os.path.join(tmp, js_file.replace(".js", ".mjs"))
                     with open(os.path.join(js_dir, js_file), "r", encoding="utf-8") as sf, open(tmp_mjs, "w", encoding="utf-8") as df:
-                        df.write(sf.read().replace(".js\";", ".mjs\";").replace(".js';", ".mjs';"))
+                        src = sf.read().replace(".js?v=4", ".js")
+                        df.write(src.replace(".js\";", ".mjs\";").replace(".js';", ".mjs';"))
                     syn = subprocess.run(["node", "--check", tmp_mjs], capture_output=True, text=True)
                     assert syn.returncode == 0, f"Syntax error in {js_file}:\n{syn.stderr}"
 
