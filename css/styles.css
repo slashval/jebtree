@@ -1,6 +1,10 @@
 /* ==========================================================================
-   JebTree — Clean, Approachable, Uniform Desktop & Mobile UI
+   JebTree — Clean, Text-First, Uniform Desktop & Mobile UI
    ========================================================================== */
+
+[hidden] {
+  display: none !important;
+}
 
 :root {
   --bg: #0c1017;
@@ -57,21 +61,8 @@ textarea {
   color: inherit;
 }
 
-code {
-  font-family: var(--mono);
-  font-size: 0.88em;
-  background: rgba(255, 255, 255, 0.08);
-  padding: 1px 5px;
-  border-radius: 5px;
-}
-
 .mono {
   font-family: var(--mono);
-}
-
-.hint {
-  font-weight: 400;
-  color: var(--muted);
 }
 
 /* ==========================================================================
@@ -87,7 +78,7 @@ code {
 }
 
 .topbar {
-  height: 54px;
+  height: 52px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -112,11 +103,10 @@ code {
   align-items: center;
   gap: 10px;
   padding: 4px 8px 4px 4px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  border-radius: 9px;
+  border: none;
   background: transparent;
   cursor: pointer;
-  text-align: left;
   min-width: 0;
 }
 
@@ -125,37 +115,26 @@ code {
 }
 
 .brand-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   background: linear-gradient(135deg, #3b7ef0, #1f4899);
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12.5px;
   color: #fff;
   flex-shrink: 0;
 }
 
-.brand-info {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-  min-width: 0;
-}
-
-.brand-name {
-  font-weight: 700;
-  font-size: 14px;
-}
-
 .project-badge {
-  font-size: 11.5px;
-  color: var(--dim);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 210px;
+  max-width: 220px;
 }
 
 /* Buttons */
@@ -174,15 +153,11 @@ code {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
-}
-
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .btn:disabled {
-  opacity: 0.38;
+  opacity: 0.36;
   cursor: not-allowed;
 }
 
@@ -242,15 +217,15 @@ code {
 }
 
 .btn-sm {
-  height: 32px;
+  height: 34px;
   padding: 0 12px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .btn-lg {
   height: 44px;
   padding: 0 18px;
-  font-size: 14px;
+  font-size: 14.5px;
   border-radius: 10px;
 }
 
@@ -373,15 +348,15 @@ code {
   left: 0;
 }
 
-/* Flowchart Cards */
+/* Flowchart Cards — optimized for clean readable text */
 
 .flow-node {
   position: absolute;
   border-radius: 12px;
-  padding: 11px 13px;
+  padding: 12px 14px;
   background: #161f2d;
   border: 1.5px solid #2b3c55;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -413,7 +388,7 @@ code {
 
 .flow-node.is-selected {
   border-color: #6ba8ff;
-  box-shadow: 0 0 0 3px rgba(77, 144, 254, 0.28), 0 12px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 3px rgba(77, 144, 254, 0.28), 0 12px 28px rgba(0, 0, 0, 0.48);
   z-index: 12;
 }
 
@@ -438,7 +413,6 @@ code {
   font-size: 11.5px;
   font-weight: 700;
   color: #9dc2f7;
-  letter-spacing: 0.02em;
 }
 
 .node-choice .node-label {
@@ -452,9 +426,9 @@ code {
 }
 
 .node-badge {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 99px;
 }
 
@@ -478,30 +452,20 @@ code {
   color: #d8b8ff;
 }
 
-.adv-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--amber);
-}
-
 .node-text {
-  font-size: 13px;
-  line-height: 1.42;
-  color: #dde6f3;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: #e6edf8;
   word-break: break-word;
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
 }
 
 .node-text.is-placeholder {
   color: var(--muted);
-  font-style: italic;
 }
-
-/* Single clear "+ Add" button directly beneath the selected card */
 
 .node-quick-add {
   position: absolute;
@@ -527,7 +491,7 @@ code {
   color: #fff;
 }
 
-/* Floating Top-Right Insert Pill (simplified mockup.png) */
+/* Floating Top-Right Insert Pill */
 
 .insert-pill {
   position: absolute;
@@ -565,9 +529,9 @@ code {
 }
 
 .insert-btn.is-active {
-  background: rgba(230, 180, 80, 0.22);
-  border-color: var(--amber);
-  color: #ffe3a3;
+  background: rgba(77, 144, 254, 0.25);
+  border-color: var(--blue);
+  color: #fff;
 }
 
 .ico-box {
@@ -587,11 +551,11 @@ code {
 }
 
 .ico-link {
-  color: var(--amber);
+  color: var(--blue);
   font-size: 14px;
 }
 
-/* Minimal Bottom-Left Zoom Pill */
+/* Bottom-Left Zoom Pill */
 
 .zoom-pill {
   position: absolute;
@@ -636,28 +600,7 @@ code {
   margin: 0 2px;
 }
 
-/* Connect Mode Banner */
-
-.connect-banner {
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 24;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px;
-  border-radius: 99px;
-  background: rgba(34, 27, 13, 0.96);
-  border: 1px solid var(--amber);
-  color: #ffe6aa;
-  font-size: 12.5px;
-  font-weight: 600;
-  max-width: calc(100% - 24px);
-}
-
-/* Welcome Screen */
+/* Minimal Welcome Card */
 
 .empty-canvas {
   position: absolute;
@@ -672,24 +615,18 @@ code {
 
 .welcome-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 320px;
   text-align: center;
   background: var(--surface);
   border: 1px solid var(--border-hi);
   border-radius: 16px;
-  padding: 28px 24px;
+  padding: 24px 20px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
 }
 
 .welcome-card h1 {
-  margin: 0 0 8px;
-  font-size: 22px;
-}
-
-.welcome-card p {
-  margin: 0 0 22px;
-  color: var(--dim);
-  line-height: 1.5;
+  margin: 0 0 18px;
+  font-size: 20px;
 }
 
 .welcome-actions {
@@ -699,7 +636,7 @@ code {
 }
 
 /* ==========================================================================
-   Pages / Scenes Strip (below canvas — uniform Desktop & Mobile)
+   Pages / Scenes Strip
    ========================================================================== */
 
 .pages-bar {
@@ -735,11 +672,6 @@ code {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-
-.pages-hint {
-  color: var(--muted);
-  font-size: 12.5px;
 }
 
 .page-tab {
@@ -793,11 +725,11 @@ code {
 }
 
 /* ==========================================================================
-   Writer Panel (Right Side on Desktop, Slide-Up Sheet on Mobile)
+   Text-First Writer Panel (Right on Desktop, Slide-Up Sheet on Mobile)
    ========================================================================== */
 
 .writer-panel {
-  width: 380px;
+  width: 420px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -910,8 +842,8 @@ code {
   border: 1px solid var(--border);
   background: var(--input);
   color: var(--text);
-  padding: 9px 11px;
-  font-size: 14px;
+  padding: 10px 12px;
+  font-size: 15px;
   outline: none;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
@@ -925,7 +857,15 @@ code {
 
 .textarea {
   resize: vertical;
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+/* Main Writing Box — comfortable 16px text, generous reading/writing height */
+.textarea-main {
+  font-size: 16px;
+  line-height: 1.62;
+  padding: 12px 14px;
+  min-height: 168px;
 }
 
 .field-row-2 {
@@ -963,7 +903,7 @@ code {
 .choice-row {
   width: 100%;
   text-align: left;
-  padding: 10px 12px;
+  padding: 11px 13px;
   border-radius: 9px;
   border: 1px solid var(--border);
   background: var(--elev);
@@ -980,7 +920,8 @@ code {
 }
 
 .choice-row-text {
-  font-size: 13.5px;
+  font-size: 14px;
+  line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -998,9 +939,9 @@ code {
 }
 
 .empty-inline {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--muted);
-  padding: 6px 2px;
+  padding: 4px 2px;
 }
 
 .segmented {
@@ -1027,7 +968,6 @@ code {
 .seg-btn.is-active {
   background: var(--elev);
   color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 .goto-wrap {
@@ -1036,13 +976,23 @@ code {
   gap: 9px;
 }
 
+.goto-select-row {
+  display: flex;
+  gap: 6px;
+}
+
+.goto-select-row .select {
+  flex: 1;
+  min-width: 0;
+}
+
 .goto-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
-/* Collapsible Advanced Settings */
+/* Collapsible Advanced */
 
 .advanced-box {
   border: 1px solid var(--border);
@@ -1051,10 +1001,10 @@ code {
 }
 
 .advanced-summary {
-  padding: 11px 12px;
+  padding: 10px 12px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--dim);
+  color: var(--muted);
   cursor: pointer;
   user-select: none;
 }
@@ -1067,7 +1017,7 @@ code {
   padding: 0 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
 }
 
 .adv-quick-ops {
@@ -1106,8 +1056,8 @@ code {
   background: #171d27;
   border: 1px solid var(--border-hi);
   border-radius: 12px;
-  padding: 14px;
-  line-height: 1.55;
+  padding: 15px;
+  line-height: 1.6;
 }
 
 .pt-line-tag {
@@ -1115,12 +1065,11 @@ code {
   font-weight: 700;
   color: var(--blue);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
   margin-bottom: 6px;
 }
 
 .pt-speech {
-  font-size: 14.5px;
+  font-size: 15.5px;
   color: #f4efe4;
   white-space: pre-wrap;
 }
@@ -1129,7 +1078,6 @@ code {
   font-weight: 700;
   font-size: 15px;
   color: var(--amber);
-  margin-bottom: 6px;
 }
 
 .pt-muted {
@@ -1160,7 +1108,7 @@ code {
 .pt-choice {
   width: 100%;
   text-align: left;
-  padding: 11px 12px;
+  padding: 12px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--elev);
@@ -1168,6 +1116,7 @@ code {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-size: 14.5px;
 }
 
 .pt-choice:hover {
@@ -1190,7 +1139,7 @@ code {
 
 .pt-choice-txt {
   flex: 1;
-  line-height: 1.38;
+  line-height: 1.4;
 }
 
 .pt-dest {
@@ -1242,13 +1191,9 @@ code {
   padding: 16px;
 }
 
-.modal-backdrop[hidden] {
-  display: none;
-}
-
 .modal-dialog {
   width: 100%;
-  max-width: 540px;
+  max-width: 520px;
   max-height: 88dvh;
   background: var(--surface);
   border: 1px solid var(--border-hi);
@@ -1260,11 +1205,11 @@ code {
 }
 
 .modal-sm {
-  max-width: 420px;
+  max-width: 380px;
 }
 
 .modal-header {
-  padding: 14px 18px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -1273,28 +1218,21 @@ code {
 
 .modal-header h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15.5px;
 }
 
 .modal-body {
-  padding: 16px 18px;
+  padding: 14px 16px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-}
-
-.modal-note {
-  margin: 0;
-  font-size: 13px;
-  color: var(--dim);
-  line-height: 1.45;
 }
 
 .source-grid {
@@ -1313,8 +1251,9 @@ code {
   background: var(--elev);
   cursor: pointer;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .source-card:hover,
@@ -1332,7 +1271,6 @@ code {
 .save-option span {
   font-size: 12px;
   color: var(--dim);
-  line-height: 1.4;
 }
 
 .modal-section {
@@ -1388,19 +1326,19 @@ code {
 
 .dsource-area {
   width: 100%;
-  min-height: 300px;
+  min-height: 280px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--input);
   color: #d3e3f8;
   padding: 10px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   resize: vertical;
 }
 
 /* ==========================================================================
-   Uniform Mobile Layout (directly matches mockup.png!)
+   Uniform Mobile Layout
    ========================================================================== */
 
 .mobile-only {
@@ -1417,12 +1355,12 @@ code {
   }
 
   .topbar {
-    height: 50px;
+    height: 48px;
     padding: 0 10px;
   }
 
   .project-badge {
-    max-width: 120px;
+    max-width: 140px;
   }
 
   .insert-pill {
@@ -1447,7 +1385,6 @@ code {
     padding: 7px 10px;
   }
 
-  /* Simple 4-button Mobile Action Bar right below Pages (Edit / Test / Reload / Save) */
   .mobile-dock {
     flex-shrink: 0;
     display: grid !important;
@@ -1464,7 +1401,7 @@ code {
     border: 1px solid var(--border);
     background: var(--elev);
     color: var(--text);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
     display: grid;
@@ -1477,14 +1414,13 @@ code {
     color: #fff;
   }
 
-  /* Writer Panel slides up cleanly from bottom on mobile */
   .writer-panel {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     width: 100%;
-    height: 76dvh;
+    height: 82dvh;
     border-left: none;
     border-top: 1px solid var(--border-hi);
     border-radius: 16px 16px 0 0;
@@ -1513,6 +1449,12 @@ code {
     margin: 0 auto;
     position: relative;
     left: 22px;
+  }
+
+  .input,
+  .select,
+  .textarea {
+    font-size: 16px;
   }
 
   .toast {

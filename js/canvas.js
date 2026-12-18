@@ -41,7 +41,6 @@ export class FlowchartCanvas {
     this.stage = viewportEl.querySelector(".canvas-stage");
     this.svgLayer = viewportEl.querySelector(".canvas-edges");
     this.nodesLayer = viewportEl.querySelector(".canvas-nodes");
-    this.connectBanner = viewportEl.querySelector(".connect-banner");
 
     this.panX = 40;
     this.panY = 40;
@@ -85,23 +84,7 @@ export class FlowchartCanvas {
       this.connectSource = null;
     }
     this.viewport.dataset.connect = this.connectMode ? "true" : "false";
-    this._updateConnectBanner();
     this.render();
-  }
-
-  _updateConnectBanner() {
-    if (!this.connectBanner) return;
-    if (!this.connectMode) {
-      this.connectBanner.hidden = true;
-      return;
-    }
-    this.connectBanner.hidden = false;
-    const msg = this.connectBanner.querySelector(".connect-banner-text");
-    if (this.connectSource) {
-      msg.textContent = "Now tap any Character Line to connect this choice";
-    } else {
-      msg.textContent = "Tap a Player Choice, then tap the Character Line it leads to";
-    }
   }
 
   fitToView(padding = 52) {
@@ -160,7 +143,6 @@ export class FlowchartCanvas {
 
     this._renderEdges(states);
     this._renderNodes(states);
-    this._updateConnectBanner();
   }
 
   _renderEdges(states) {
@@ -270,17 +252,16 @@ export class FlowchartCanvas {
       el.style.minHeight = `${pos.h}px`;
 
       const startBadge = si === 0 ? `<span class="node-badge badge-start">Start</span>` : "";
-      const advDot = hasAdvanced ? `<span class="adv-dot" title="Has advanced settings"></span>` : "";
-      const preview = truncate(st.text, 88) || "Tap to write what the character says…";
+      const preview = truncate(st.text, 118) || "Write line…";
       const emptyCls = (st.text || "").trim() ? "" : "is-placeholder";
 
       el.innerHTML = `
         <div class="node-head">
           <span class="node-label">Line ${si + 1}</span>
-          <div class="node-badges">${advDot}${startBadge}</div>
+          <div class="node-badges">${startBadge}</div>
         </div>
         <div class="node-text ${emptyCls}">${escapeHtml(preview)}</div>
-        ${isSelected ? `<button type="button" class="node-quick-add" data-quick-add="choice" data-si="${si}">+ Add Choice</button>` : ""}
+        ${isSelected ? `<button type="button" class="node-quick-add" data-quick-add="choice" data-si="${si}">+ Choice</button>` : ""}
       `;
       this.nodesLayer.appendChild(el);
 
@@ -326,14 +307,14 @@ export class FlowchartCanvas {
           destPill = `<span class="node-badge badge-next">→ Line ${(Number.parseInt(tr.next_state, 10) || 0) + 1}</span>`;
         }
 
-        const rPreview = truncate(tr.text, 70) || "(Continue)";
+        const rPreview = truncate(tr.text, 90) || "(Continue)";
         rEl.innerHTML = `
           <div class="node-head">
             <span class="node-label">Choice ${ri + 1}</span>
             <div class="node-badges">${destPill}</div>
           </div>
           <div class="node-text">${escapeHtml(rPreview)}</div>
-          ${rSel ? `<button type="button" class="node-quick-add" data-quick-add="response" data-si="${si}" data-ri="${ri}">+ Next Line</button>` : ""}
+          ${rSel ? `<button type="button" class="node-quick-add" data-quick-add="response" data-si="${si}" data-ri="${ri}">+ Line</button>` : ""}
         `;
         this.nodesLayer.appendChild(rEl);
       }
@@ -341,20 +322,10 @@ export class FlowchartCanvas {
   }
 
   _bindEvents() {
-    if (this.connectBanner) {
-      this.connectBanner.addEventListener("pointerdown", (e) => e.stopPropagation());
-      this.connectBanner.addEventListener("click", (e) => {
-        if (e.target.closest(".connect-cancel-btn")) {
-          this.setConnectMode(false);
-          this.cb.onConnectModeChange?.(false);
-        }
-      });
-    }
-
     this.viewport.addEventListener(
       "wheel",
       (e) => {
-        if (e.target.closest(".insert-pill, .zoom-pill, .connect-banner")) return;
+        if (e.target.closest(".insert-pill, .zoom-pill")) return;
         e.preventDefault();
         this.setZoom(this.zoom * (e.deltaY < 0 ? 1.1 : 0.91), e.clientX, e.clientY);
       },
@@ -380,7 +351,7 @@ export class FlowchartCanvas {
   }
 
   _onPointerDown(e) {
-    if (e.target.closest(".insert-pill, .zoom-pill, .connect-banner, .empty-canvas")) return;
+    if (e.target.closest(".insert-pill, .zoom-pill, .empty-canvas")) return;
 
     const addBtn = e.target.closest(".node-quick-add");
     if (addBtn) {
@@ -419,7 +390,6 @@ export class FlowchartCanvas {
         if (kind === "reply") {
           this.connectSource = { state: si, reply: ri };
           this.cb.onSelect?.(si, ri);
-          this._updateConnectBanner();
           this.render();
           return;
         }

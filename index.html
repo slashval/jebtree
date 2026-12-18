@@ -3,229 +3,209 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>JebTree — Dialog Writer</title>
+  <title>JebTree</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Clean, Minimal Top Bar (Uniform Desktop & Mobile) -->
+    <!-- Minimal Top Bar -->
     <header class="topbar">
       <div class="topbar-left">
-        <button type="button" id="btn-open-modal" class="brand-btn" title="Open project or scene">
+        <button type="button" id="btn-open-modal" class="brand-btn" title="Open">
           <span class="brand-mark">JT</span>
-          <span class="brand-info">
-            <span class="brand-name">JebTree</span>
-            <span id="project-badge" class="project-badge">Open a scene</span>
-          </span>
+          <span id="project-badge" class="project-badge">JebTree</span>
         </button>
       </div>
 
       <div class="topbar-right">
-        <button type="button" id="btn-undo" class="btn btn-icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button>
-        <button type="button" id="btn-redo" class="btn btn-icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>↷</button>
+        <button type="button" id="btn-undo" class="btn btn-icon" title="Undo" aria-label="Undo" disabled>↶</button>
+        <button type="button" id="btn-redo" class="btn btn-icon" title="Redo" aria-label="Redo" disabled>↷</button>
         <button type="button" id="btn-open" class="btn btn-subtle">Open</button>
         <button type="button" id="btn-test" class="btn btn-subtle desktop-only">Test</button>
-        <button type="button" id="btn-reload" class="btn btn-subtle desktop-only" title="Reload scene from disk">Reload</button>
+        <button type="button" id="btn-reload" class="btn btn-subtle desktop-only">Reload</button>
         <button type="button" id="btn-save" class="btn btn-primary desktop-only">Save</button>
       </div>
     </header>
 
-    <!-- Main Workspace -->
+    <!-- Workspace -->
     <main class="workspace">
       <section class="canvas-column">
-        <!-- Interactive Flowchart Canvas -->
         <div id="canvas-viewport" class="canvas-viewport" data-connect="false">
           <div class="canvas-stage">
             <svg class="canvas-edges" width="6000" height="6000"></svg>
             <div class="canvas-nodes"></div>
           </div>
 
-          <!-- Connect Mode Helper Banner -->
-          <div class="connect-banner" hidden>
-            <span class="connect-banner-text">Tap a Choice, then tap a Line</span>
-            <button type="button" class="btn btn-xs btn-subtle connect-cancel-btn">Cancel</button>
-          </div>
-
-          <!-- Simple Floating Insert Box (top-right, matching mockup.png across desktop & mobile) -->
+          <!-- Top-Right Insert Pill -->
           <div class="insert-pill" aria-label="Insert">
-            <button type="button" class="insert-btn" data-insert="line" title="Add a new Character Line">
+            <button type="button" class="insert-btn" data-insert="line">
               <span class="ico-box ico-line"></span>
               <span>+ Line</span>
             </button>
-            <button type="button" class="insert-btn" data-insert="choice" title="Add a Player Choice to selected line">
+            <button type="button" class="insert-btn" data-insert="choice">
               <span class="ico-box ico-choice"></span>
               <span>+ Choice</span>
             </button>
-            <button type="button" class="insert-btn" id="btn-connect" data-insert="connect" title="Connect a Player Choice to a Line">
+            <button type="button" class="insert-btn" id="btn-connect" data-insert="connect">
               <span class="ico-link">↘</span>
-              <span>Connect</span>
+              <span>Link</span>
             </button>
           </div>
 
-          <!-- Minimal Zoom & Tidy Pill (bottom-left) -->
+          <!-- Bottom-Left Zoom Controls -->
           <div class="zoom-pill">
-            <button type="button" id="btn-zoom-out" class="zoom-btn" title="Zoom out" aria-label="Zoom out">−</button>
-            <button type="button" id="btn-fit" class="zoom-btn zoom-txt" title="Fit diagram on screen">Fit</button>
-            <button type="button" id="btn-zoom-in" class="zoom-btn" title="Zoom in" aria-label="Zoom in">+</button>
+            <button type="button" id="btn-zoom-out" class="zoom-btn" aria-label="Zoom out">−</button>
+            <button type="button" id="btn-fit" class="zoom-btn zoom-txt">Fit</button>
+            <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="Zoom in">+</button>
             <span class="zoom-sep"></span>
-            <button type="button" id="btn-tidy" class="zoom-btn zoom-txt" title="Neatly arrange flowchart">Tidy</button>
+            <button type="button" id="btn-tidy" class="zoom-btn zoom-txt">Tidy</button>
           </div>
 
-          <!-- Friendly Welcome Screen (shown when no scene is open yet) -->
+          <!-- Minimal Start Card (disappears immediately once any scene opens) -->
           <div id="empty-canvas" class="empty-canvas" hidden>
             <div class="welcome-card">
-              <h1>Write Game Dialog</h1>
-              <p>Build branching conversations visually, test them like a player, and save straight to <code>.dlg</code> format.</p>
+              <h1>JebTree</h1>
               <div class="welcome-actions">
-                <button type="button" id="btn-welcome-github" class="btn btn-primary btn-lg">Load Supernatural Dialogs</button>
-                <button type="button" id="btn-welcome-open" class="btn btn-subtle btn-lg">Open Project Folder or .dlg File</button>
-                <button type="button" id="btn-welcome-new" class="btn btn-ghost btn-lg">+ Start a Blank Scene</button>
+                <button type="button" id="btn-welcome-github" class="btn btn-primary btn-lg">Load Game</button>
+                <button type="button" id="btn-welcome-open" class="btn btn-subtle btn-lg">Open File</button>
+                <button type="button" id="btn-welcome-new" class="btn btn-ghost btn-lg">+ New Scene</button>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Scenes / Pages Strip (directly below canvas on Desktop & Mobile — mirrors mockup.png!) -->
+        <!-- Pages / Scenes Strip -->
         <div class="pages-bar">
-          <button type="button" id="btn-new-scene" class="page-add-btn" title="Create a new .dlg scene">
-            <span>+ New Scene</span>
-          </button>
+          <button type="button" id="btn-new-scene" class="page-add-btn">+ New</button>
           <div id="pages-list" class="pages-list"></div>
         </div>
 
-        <!-- Mobile Bottom Dock (matches mockup.png's simple controls right beneath Pages) -->
+        <!-- Mobile Bottom Dock -->
         <div class="mobile-dock mobile-only">
-          <button type="button" class="dock-btn" id="btn-mobile-edit">
-            <span>✎ Edit Text</span>
-          </button>
-          <button type="button" class="dock-btn" id="btn-mobile-test">
-            <span>▶ Test</span>
-          </button>
-          <button type="button" class="dock-btn" id="btn-mobile-reload">
-            <span>↻ Reload</span>
-          </button>
-          <button type="button" class="dock-btn dock-save" id="btn-mobile-save">
-            <span>Save</span>
-          </button>
+          <button type="button" class="dock-btn" id="btn-mobile-edit">Edit</button>
+          <button type="button" class="dock-btn" id="btn-mobile-test">Test</button>
+          <button type="button" class="dock-btn" id="btn-mobile-reload">Reload</button>
+          <button type="button" class="dock-btn dock-save" id="btn-mobile-save">Save</button>
         </div>
       </section>
 
-      <!-- Clean Writer Side Panel (Docked Right on Desktop, Smooth Bottom Sheet on Mobile) -->
+      <!-- Clean Text-Focused Writer Panel -->
       <aside id="writer-panel" class="writer-panel" data-open="false">
         <div class="sheet-bar mobile-only">
           <span class="sheet-grabber"></span>
           <button type="button" id="btn-close-sheet" class="btn btn-xs btn-subtle">Done</button>
         </div>
 
-        <!-- Simple 2-mode switcher: Edit | Test -->
         <div class="panel-mode-bar">
-          <button type="button" class="mode-tab is-active" data-mode="edit">Edit</button>
-          <button type="button" class="mode-tab" data-mode="test">Test Scene</button>
+          <button type="button" class="mode-tab is-active" data-mode="edit">Write</button>
+          <button type="button" class="mode-tab" data-mode="test">Test</button>
         </div>
 
-        <!-- MODE 1: Clean Plain-English Editor -->
+        <!-- WRITE MODE -->
         <div class="mode-pane is-active" data-pane="edit">
           <div class="editor-head">
             <div class="editor-head-left">
-              <button type="button" id="btn-back-parent" class="back-link" hidden>← Back to Line</button>
-              <div id="editor-title" class="editor-title">Select a card</div>
+              <button type="button" id="btn-back-parent" class="back-link" hidden>← Line 1</button>
+              <div id="editor-title" class="editor-title">Line 1</div>
             </div>
-            <button type="button" id="btn-delete-node" class="btn btn-xs btn-danger-ghost" title="Delete this card">Delete</button>
+            <button type="button" id="btn-delete-node" class="btn btn-xs btn-danger-ghost">Delete</button>
           </div>
 
           <div class="editor-scroll">
-            <!-- Main Dialog Text -->
-            <div class="field">
-              <label for="inp-text" id="lbl-text" class="field-label">What does the character say?</label>
-              <textarea id="inp-text" class="textarea" rows="5" placeholder="Type dialogue here…"></textarea>
+            <div class="field field-main-text">
+              <label for="inp-text" id="lbl-text" class="field-label">Character</label>
+              <textarea id="inp-text" class="textarea textarea-main" rows="7" placeholder="Write dialogue…"></textarea>
             </div>
 
-            <!-- When editing a Character Line: inline list of Player Choices -->
+            <!-- Inline Choices when editing a Character Line -->
             <div id="section-choices" class="section-box" hidden>
               <div class="section-top">
-                <span class="section-label">Player Choices</span>
-                <button type="button" id="btn-inline-add-choice" class="btn btn-xs btn-primary">+ Add Choice</button>
+                <span class="section-label">Choices</span>
+                <button type="button" id="btn-inline-add-choice" class="btn btn-xs btn-primary">+ Choice</button>
               </div>
               <div id="inline-choices-list" class="inline-choices"></div>
             </div>
 
-            <!-- When editing a Player Choice: plain-English "What happens next?" -->
+            <!-- Next Step when editing a Player Choice -->
             <div id="section-next" class="section-box" hidden>
-              <div class="section-label">What happens next?</div>
+              <div class="section-label">Next</div>
               <div class="segmented" role="group">
-                <button type="button" class="seg-btn is-active" id="seg-goto">Go to a line</button>
-                <button type="button" class="seg-btn" id="seg-exit">End conversation</button>
+                <button type="button" class="seg-btn is-active" id="seg-goto">Go to</button>
+                <button type="button" class="seg-btn" id="seg-exit">End</button>
               </div>
 
               <div id="goto-picker-wrap" class="goto-wrap">
-                <select id="inp-next-line" class="select"></select>
+                <div class="goto-select-row">
+                  <select id="inp-next-line" class="select"></select>
+                  <button type="button" id="btn-follow-line" class="btn btn-sm btn-subtle" title="Open target line">→</button>
+                </div>
                 <div class="goto-actions">
-                  <button type="button" id="btn-write-response" class="btn btn-sm btn-primary btn-full">+ Write New Response</button>
-                  <button type="button" id="btn-pick-canvas" class="btn btn-sm btn-subtle btn-full">Pick on Flowchart</button>
+                  <button type="button" id="btn-write-response" class="btn btn-sm btn-primary btn-full">+ New Line</button>
+                  <button type="button" id="btn-pick-canvas" class="btn btn-sm btn-subtle btn-full">Pick Card</button>
                 </div>
               </div>
             </div>
 
-            <!-- Collapsible Advanced Game Settings (closed by default so writers stay focused!) -->
+            <!-- Collapsible Advanced Settings -->
             <details class="advanced-box" id="advanced-details">
-              <summary class="advanced-summary">Advanced Game Settings</summary>
+              <summary class="advanced-summary">Advanced</summary>
               <div class="advanced-body">
                 <div class="adv-quick-ops">
-                  <button type="button" id="btn-move-up" class="btn btn-xs btn-subtle">Move Up</button>
-                  <button type="button" id="btn-move-down" class="btn btn-xs btn-subtle">Move Down</button>
+                  <button type="button" id="btn-move-up" class="btn btn-xs btn-subtle">Up</button>
+                  <button type="button" id="btn-move-down" class="btn btn-xs btn-subtle">Down</button>
                   <button type="button" id="btn-duplicate" class="btn btn-xs btn-subtle">Duplicate</button>
                 </div>
 
                 <div class="field">
-                  <label for="inp-condition" class="field-label">Condition <span class="hint">(optional script trigger)</span></label>
-                  <input type="text" id="inp-condition" class="input mono" placeholder='e.g. Global("QUEST","GLOBAL",0)' />
+                  <label for="inp-condition" class="field-label">Condition</label>
+                  <input type="text" id="inp-condition" class="input mono" placeholder='Global("VAR","GLOBAL",0)' />
                 </div>
 
                 <div class="field" id="adv-action">
-                  <label for="inp-action" class="field-label">Action <span class="hint">(runs when chosen)</span></label>
-                  <input type="text" id="inp-action" class="input mono" placeholder='e.g. SetGlobal("QUEST","GLOBAL",1)' />
+                  <label for="inp-action" class="field-label">Action</label>
+                  <input type="text" id="inp-action" class="input mono" placeholder='SetGlobal("VAR","GLOBAL",1)' />
                 </div>
 
                 <div class="field" id="adv-journal">
-                  <label for="inp-journal" class="field-label">Quest Journal Note</label>
-                  <textarea id="inp-journal" class="textarea" rows="2" placeholder="Optional journal entry added when chosen…"></textarea>
+                  <label for="inp-journal" class="field-label">Journal</label>
+                  <textarea id="inp-journal" class="textarea" rows="2"></textarea>
                 </div>
 
                 <div class="field" id="adv-extern">
-                  <label for="inp-next-dlg" class="field-label">Jump to Another Dialog File</label>
-                  <input type="text" id="inp-next-dlg" class="input mono" maxlength="8" list="dl-dialogs" placeholder="Same scene (leave blank)" />
+                  <label for="inp-next-dlg" class="field-label">Other File</label>
+                  <input type="text" id="inp-next-dlg" class="input mono" maxlength="8" list="dl-dialogs" />
                 </div>
 
                 <div class="field-row-2" id="adv-state-media">
                   <div class="field">
-                    <label for="inp-sound" class="field-label">Voice Sound (.WAV)</label>
-                    <input type="text" id="inp-sound" class="input mono" maxlength="8" list="dl-sounds" placeholder="WAV name" />
+                    <label for="inp-sound" class="field-label">Sound</label>
+                    <input type="text" id="inp-sound" class="input mono" maxlength="8" list="dl-sounds" />
                   </div>
                   <div class="field">
-                    <label for="inp-state-plate" class="field-label">Line Scene Plate</label>
-                    <input type="text" id="inp-state-plate" class="input mono" maxlength="8" list="dl-plates" placeholder="Override" />
+                    <label for="inp-state-plate" class="field-label">Plate</label>
+                    <input type="text" id="inp-state-plate" class="input mono" maxlength="8" list="dl-plates" />
                   </div>
                 </div>
 
                 <div class="field">
-                  <label for="inp-dlg-plate" class="field-label">Default Scene Plate <span class="hint">(whole file)</span></label>
-                  <input type="text" id="inp-dlg-plate" class="input mono" maxlength="8" list="dl-plates" placeholder="e.g. dlgscene" />
+                  <label for="inp-dlg-plate" class="field-label">Default Plate</label>
+                  <input type="text" id="inp-dlg-plate" class="input mono" maxlength="8" list="dl-plates" />
                 </div>
 
-                <button type="button" id="btn-open-d-modal" class="btn btn-xs btn-subtle btn-full">View / Edit Raw .D Code…</button>
+                <button type="button" id="btn-open-d-modal" class="btn btn-xs btn-subtle btn-full">Edit .D Script</button>
               </div>
             </details>
           </div>
         </div>
 
-        <!-- MODE 2: Interactive Scene Playtester -->
+        <!-- TEST MODE -->
         <div class="mode-pane" data-pane="test" id="playtester-pane">
           <div class="editor-head">
-            <div class="editor-title">Playtest Conversation</div>
+            <div class="editor-title">Test</div>
             <button type="button" class="btn btn-xs btn-subtle" data-pt="restart">Restart</button>
           </div>
           <div class="pt-scroll">
-            <div class="pt-plate-wrap" hidden><img alt="Scene preview" /></div>
+            <div class="pt-plate-wrap" hidden><img alt="Scene" /></div>
             <div class="pt-prompt"></div>
             <div class="pt-meta"></div>
             <div class="pt-replies"></div>
@@ -234,7 +214,6 @@
       </aside>
     </main>
 
-    <!-- Subtle Status Toast -->
     <div id="toast" class="toast" hidden></div>
   </div>
 
@@ -242,43 +221,40 @@
   <datalist id="dl-plates"></datalist>
   <datalist id="dl-sounds"></datalist>
 
-  <!-- MODAL: Open Project / Scene -->
+  <!-- MODAL: Open -->
   <div id="modal-open" class="modal-backdrop" hidden>
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-sm">
       <div class="modal-header">
-        <h3>Open Dialog Scene</h3>
+        <h3>Open</h3>
         <button type="button" class="btn btn-xs btn-ghost modal-close">✕</button>
       </div>
       <div class="modal-body">
-        <!-- Quick Source Cards -->
         <div class="source-grid">
           <button type="button" id="btn-src-github" class="source-card">
-            <strong>Supernatural Game (GitHub)</strong>
-            <span>Load latest <code>.clproj</code> &amp; <code>.dlg</code> scenes from <code>slashval/cl</code></span>
+            <strong>Load Game</strong>
+            <span>slashval/cl</span>
           </button>
           <button type="button" id="btn-src-folder" class="source-card">
-            <strong>Open Project Folder</strong>
-            <span>Pick your <code>cl/projects</code> or game folder (finds <code>.clproj</code> &amp; <code>.dlg</code>)</span>
+            <strong>Open Folder</strong>
+            <span>.clproj + .dlg</span>
           </button>
           <button type="button" id="btn-src-files" class="source-card">
-            <strong>Open .dlg / .tlk / .d Files</strong>
-            <span>Choose files directly from your device or phone</span>
+            <strong>Open Files</strong>
+            <span>.dlg / .tlk / .d</span>
           </button>
         </div>
 
         <input type="file" id="inp-local-files" multiple accept=".dlg,.tlk,.d,.clproj" hidden />
         <input type="file" id="inp-local-folder" webkitdirectory directory multiple hidden />
 
-        <!-- Loaded / Local Server Projects List -->
         <div id="projects-section" class="modal-section" hidden>
-          <div class="modal-section-title" id="projects-section-title">Projects (.clproj)</div>
+          <div class="modal-section-title">Projects</div>
           <div id="projects-list" class="simple-list"></div>
         </div>
 
-        <!-- Dialogs inside selected project -->
         <div id="dialogs-section" class="modal-section" hidden>
           <div class="modal-section-title">
-            <span id="dialogs-section-title">Scenes in Project</span>
+            <span id="dialogs-section-title">Scenes</span>
             <button type="button" id="btn-open-all-dlgs" class="btn btn-xs btn-subtle">Open All</button>
           </div>
           <div id="dialogs-list" class="simple-list"></div>
@@ -287,75 +263,71 @@
     </div>
   </div>
 
-  <!-- MODAL: Create New Scene (.dlg) -->
+  <!-- MODAL: New Scene -->
   <div id="modal-new" class="modal-backdrop" hidden>
     <div class="modal-dialog modal-sm">
       <div class="modal-header">
-        <h3>New Dialog Scene</h3>
+        <h3>New Scene</h3>
         <button type="button" class="btn btn-xs btn-ghost modal-close">✕</button>
       </div>
       <form id="form-new" class="modal-body">
         <div class="field">
-          <label for="inp-new-name" class="field-label">Scene Name <span class="hint">(max 8 letters/numbers, e.g. bobby02)</span></label>
+          <label for="inp-new-name" class="field-label">Name</label>
           <input type="text" id="inp-new-name" class="input mono" maxlength="8" pattern="[A-Za-z0-9_]{1,8}" required placeholder="scene01" />
         </div>
         <div class="field">
-          <label for="inp-new-template" class="field-label">Starting Layout</label>
+          <label for="inp-new-template" class="field-label">Template</label>
           <select id="inp-new-template" class="select">
-            <option value="npc">Simple Conversation (2 lines)</option>
-            <option value="blank">Blank (1 line)</option>
-            <option value="branching">First Meeting (remembers if talked before)</option>
-            <option value="quest">Quest Conversation (with journal update)</option>
+            <option value="npc">Basic</option>
+            <option value="blank">Blank</option>
+            <option value="branching">Branching</option>
+            <option value="quest">Quest</option>
           </select>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-subtle modal-close">Cancel</button>
-          <button type="submit" class="btn btn-primary">Create Scene</button>
+          <button type="submit" class="btn btn-primary">Create</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- MODAL: Save / Download (used on GitHub Pages / mobile when not writing directly to disk) -->
+  <!-- MODAL: Save / Download -->
   <div id="modal-save" class="modal-backdrop" hidden>
     <div class="modal-dialog modal-sm">
       <div class="modal-header">
-        <h3>Save Scene</h3>
+        <h3>Save</h3>
         <button type="button" class="btn btn-xs btn-ghost modal-close">✕</button>
       </div>
       <div class="modal-body">
-        <p class="modal-note">Your draft is automatically saved in this browser. Download files below to add them to the game:</p>
-
         <button type="button" id="btn-dl-portable-d" class="save-option is-recommended">
-          <strong>Download Writer Script (.d)</strong>
-          <span>Recommended — single file with all dialog text included. Imports cleanly into Chrome Tools!</span>
+          <strong>Download .d</strong>
+          <span>Single script file</span>
         </button>
-
         <button type="button" id="btn-dl-dlg" class="save-option">
-          <strong>Download Binary Dialog (.dlg)</strong>
-          <span>Game-ready binary file (pair with updated <code>dialog.tlk</code> below).</span>
+          <strong>Download .dlg</strong>
+          <span>Dialog binary</span>
         </button>
-
         <button type="button" id="btn-dl-tlk" class="save-option">
-          <strong>Download Text Table (dialog.tlk)</strong>
-          <span>Updated string table containing all written dialogue lines.</span>
+          <strong>Download dialog.tlk</strong>
+          <span>Text table</span>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: Raw .D Code (Advanced) -->
+  <!-- MODAL: Raw .D -->
   <div id="modal-dsource" class="modal-backdrop" hidden>
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3>Raw WeiDU .D Script</h3>
+        <h3>.D Script</h3>
         <button type="button" class="btn btn-xs btn-ghost modal-close">✕</button>
       </div>
       <div class="modal-body">
         <textarea id="inp-dsource" class="dsource-area mono" spellcheck="false"></textarea>
         <div class="modal-footer">
           <button type="button" id="btn-copy-d" class="btn btn-subtle">Copy</button>
-          <button type="button" id="btn-apply-d" class="btn btn-primary">Apply Script to Flowchart</button>
+          <button type="button" id="btn-apply-d" class="btn btn-primary">Apply</button>
         </div>
       </div>
     </div>

@@ -224,38 +224,49 @@ class JebTreeApp {
 
   async loadFromGitHub({ openDefault = false, projectId = "scl" } = {}) {
     try {
-      this.toast("Loading Supernatural project from GitHub…");
-      const listResp = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/projects?ref=${GITHUB_BRANCH}`);
-      if (!listResp.ok) throw new Error(`GitHub API error (${listResp.status})`);
-      const entries = await listResp.json();
-      const clprojs = entries.filter((e) => e.type === "file" && e.name.endsWith(".clproj"));
-
-      const projects = [];
-      for (const f of clprojs) {
-        const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/projects/${encodeURIComponent(f.name)}`;
-        try {
-          const meta = await (await fetch(rawUrl)).json();
-          projects.push({
-            id: meta.id || f.name.replace(/\.clproj$/i, ""),
-            file: f.name,
-            title: meta.title || f.name,
-            author: meta.author || "",
-            source: "github",
-            meta,
-          });
-        } catch {
-          // skip unreadable
+      this.toast("Loading…");
+      let projects = [];
+      try {
+        const listResp = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/projects?ref=${GITHUB_BRANCH}`);
+        if (listResp.ok) {
+          const entries = await listResp.json();
+          const clprojs = entries.filter((e) => e.type === "file" && e.name.endsWith(".clproj"));
+          for (const f of clprojs) {
+            const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/projects/${encodeURIComponent(f.name)}`;
+            try {
+              const meta = await (await fetch(rawUrl)).json();
+              projects.push({
+                id: meta.id || f.name.replace(/\.clproj$/i, ""),
+                file: f.name,
+                title: meta.title || f.name,
+                author: meta.author || "",
+                source: "github",
+                meta,
+              });
+            } catch {
+              // skip unreadable
+            }
+          }
         }
+      } catch {
+        // fallback below
+      }
+
+      // Fallback straight to raw GitHub if API is rate-limited
+      if (!projects.length) {
+        const rawUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/projects/scl.clproj`;
+        const meta = await (await fetch(rawUrl)).json();
+        projects = [{ id: meta.id || "scl", file: "scl.clproj", title: meta.title || "Supernatural", author: meta.author || "", source: "github", meta }];
       }
 
       this.githubProjects = projects;
       const chosen = projects.find((p) => p.id === projectId) || projects[0];
-      if (!chosen) throw new Error("No .clproj projects found in slashval/cl.");
+      if (!chosen) throw new Error("No projects found.");
 
       await this.openGitHubProject(chosen, { autoOpen: openDefault });
       this.renderOpenModal();
     } catch (err) {
-      this.toast(`Could not load from GitHub: ${err.message}`, true);
+      this.toast(`Load failed: ${err.message}`, true);
     }
   }
 
@@ -263,7 +274,6 @@ class JebTreeApp {
     const id = projEntry.id;
     const baseRaw = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/projects/${encodeURIComponent(id)}`;
 
-    // 1. Fetch dialog.tlk
     let tlkParsed = { lang: 0, entries: [] };
     try {
       const tlkResp = await fetch(`${baseRaw}/dialog.tlk`);
@@ -275,24 +285,37 @@ class JebTreeApp {
       // continue without tlk
     }
 
-    // 2. List override/ files for .dlg & .png scene plates
-    const ovrResp = await fetch(
-      `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/projects/${encodeURIComponent(id)}/override?ref=${GITHUB_BRANCH}`
-    );
-    if (!ovrResp.ok) throw new Error(`Could not list dialogs for ${id}`);
-    const ovrFiles = await ovrResp.json();
+    let dialogs = [];
+    let plates = [];
+    try {
+      const ovrResp = await fetch(
+        `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/projects/${encodeURIComponent(id)}/override?ref=${GITHUB_BRANCH}`
+      );
+      if (ovrResp.ok) {
+        const ovrFiles = await ovrResp.json();
+        dialogs = ovrFiles
+          .filter((f) => f.type === "file" && f.name.toLowerCase().endsWith(".dlg"))
+          .map((f) => ({
+            file: f.name,
+            name: f.name.replace(/\.dlg$/i, "").toLowerCase(),
+            rawUrl: `${baseRaw}/override/${encodeURIComponent(f.name)}`,
+          }));
+        plates = ovrFiles
+          .filter((f) => f.type === "file" && f.name.toLowerCase().endsWith(".png") && !f.name.toLowerCase().startsWith("cursor"))
+          .map((f) => f.name.replace(/\.png$/i, ""));
+      }
+    } catch {
+      // fallback below
+    }
 
-    const dialogs = ovrFiles
-      .filter((f) => f.type === "file" && f.name.toLowerCase().endsWith(".dlg"))
-      .map((f) => ({
-        file: f.name,
-        name: f.name.replace(/\.dlg$/i, "").toLowerCase(),
-        rawUrl: `${baseRaw}/override/${encodeURIComponent(f.name)}`,
+    if (!dialogs.length && id === "scl") {
+      dialogs = ["npc01.dlg", "uncpp.dlg"].map((file) => ({
+        file,
+        name: file.replace(/\.dlg$/i, ""),
+        rawUrl: `${baseRaw}/override/${file}`,
       }));
-
-    const plates = ovrFiles
-      .filter((f) => f.type === "file" && f.name.toLowerCase().endsWith(".png") && !f.name.toLowerCase().startsWith("cursor"))
-      .map((f) => f.name.replace(/\.png$/i, ""));
+      plates = ["dlgscene"];
+    }
 
     this.activeProject = {
       source: "github",
@@ -311,9 +334,7 @@ class JebTreeApp {
         await this.openGitHubDialog(dialogs[i], { activate: i === 0 });
       }
       this.closeAllModals();
-      this.toast(`Loaded ${projEntry.title} (${dialogs.length} scenes)`);
-    } else {
-      this.toast(`Opened ${projEntry.title} — pick a scene below`);
+      this.toast(`Loaded ${projEntry.title}`);
     }
     this.renderAll();
   }
@@ -1159,8 +1180,8 @@ class JebTreeApp {
     $("#project-badge").textContent = this.activeProject
       ? this.activeProject.title
       : page
-        ? `${page.name}.dlg`
-        : "Open a scene";
+        ? page.name
+        : "JebTree";
 
     $("#btn-save").disabled = !hasPage;
     $("#btn-reload").disabled = !hasPage;
@@ -1186,7 +1207,7 @@ class JebTreeApp {
     const list = $("#pages-list");
     if (!list) return;
     if (!this.pages.length) {
-      list.innerHTML = `<span class="pages-hint">No open scenes yet</span>`;
+      list.innerHTML = "";
       return;
     }
     list.innerHTML = this.pages
@@ -1224,7 +1245,7 @@ class JebTreeApp {
     const txt = $("#inp-text");
 
     if (!page || !page.dlg.states.length) {
-      title.textContent = "No scene open";
+      title.textContent = "Write";
       backBtn.hidden = true;
       delBtn.hidden = true;
       txt.value = "";
@@ -1248,12 +1269,11 @@ class JebTreeApp {
 
     if (!isChoice) {
       backBtn.hidden = true;
-      title.textContent = `Character Line ${si + 1}`;
-      lblText.textContent = "What does the character say?";
-      txt.placeholder = "Write the character's dialogue here…";
+      title.textContent = `Line ${si + 1}`;
+      lblText.textContent = "Character";
+      txt.placeholder = "Write dialogue…";
       txt.value = st.text || "";
 
-      // Render friendly inline Player Choices list right inside the Character Line editor!
       $("#section-choices").hidden = false;
       $("#section-next").hidden = true;
       const choices = st.transitions || [];
@@ -1262,9 +1282,9 @@ class JebTreeApp {
             .map((tr, idx) => {
               const label = truncate(tr.text, 44) || "(Continue)";
               const dest = tr.exit
-                ? "Ends conversation"
+                ? "End"
                 : !isInternalTarget(tr, page.name)
-                  ? `Opens ${tr.next_dlg}`
+                  ? tr.next_dlg
                   : `→ Line ${(Number.parseInt(tr.next_state, 10) || 0) + 1}`;
               return `
                 <button type="button" class="choice-row" data-jump-choice="${idx}">
@@ -1274,9 +1294,8 @@ class JebTreeApp {
               `;
             })
             .join("")
-        : `<div class="empty-inline">No player choices yet — add one below.</div>`;
+        : `<div class="empty-inline">None</div>`;
 
-      // Advanced fields for State
       $("#inp-condition").value = st.condition || "";
       $("#inp-sound").value = st.sound || "";
       $("#inp-state-plate").value = st.scene_plate || "";
@@ -1287,10 +1306,10 @@ class JebTreeApp {
     } else {
       const tr = st.transitions[ri];
       backBtn.hidden = false;
-      backBtn.textContent = `← Back to Line ${si + 1}`;
-      title.textContent = `Player Choice ${ri + 1}`;
-      lblText.textContent = "What can the player say?";
-      txt.placeholder = "Write the player's reply option (leave blank for Continue)…";
+      backBtn.textContent = `← Line ${si + 1}`;
+      title.textContent = `Choice ${ri + 1}`;
+      lblText.textContent = "Player";
+      txt.placeholder = "Write reply…";
       txt.value = tr.text || "";
 
       $("#section-choices").hidden = true;
@@ -1469,7 +1488,21 @@ class JebTreeApp {
       this.renderOpenModal();
       this.openModal("#modal-open");
     });
-    $("#btn-welcome-github")?.addEventListener("click", () => this.loadFromGitHub({ openDefault: true }));
+    $("#btn-welcome-github")?.addEventListener("click", async () => {
+      const btn = $("#btn-welcome-github");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Loading…";
+      }
+      try {
+        await this.loadFromGitHub({ openDefault: true });
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Load Game";
+        }
+      }
+    });
     $("#btn-src-github")?.addEventListener("click", () => this.loadFromGitHub({ openDefault: false }));
     $("#btn-src-folder")?.addEventListener("click", () => this.openProjectFolder());
     $("#btn-src-files")?.addEventListener("click", () => $("#inp-local-files").click());
@@ -1482,7 +1515,10 @@ class JebTreeApp {
       this.openModal("#modal-new");
       setTimeout(() => $("#inp-new-name").focus(), 40);
     };
-    $("#btn-welcome-new")?.addEventListener("click", openNewModal);
+    $("#btn-welcome-new")?.addEventListener("click", async () => {
+      await this.createNewScene("scene01", "blank");
+      this.focusTextEditor(0, -1);
+    });
     $("#btn-new-scene")?.addEventListener("click", openNewModal);
     $("#form-new")?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1585,6 +1621,15 @@ class JebTreeApp {
       this.renderAll();
     });
 
+    $("#btn-follow-line")?.addEventListener("click", () => {
+      const page = this.getActivePage();
+      if (!page) return;
+      const idx = Number.parseInt($("#inp-next-line").value, 10);
+      if (Number.isInteger(idx) && idx >= 0 && idx < page.dlg.states.length) {
+        this.selectNode(idx, -1);
+        this.canvas.centerOnNode(stateNodeId(idx));
+      }
+    });
     $("#btn-write-response")?.addEventListener("click", () => {
       const page = this.getActivePage();
       if (page && page.selected.reply >= 0) {

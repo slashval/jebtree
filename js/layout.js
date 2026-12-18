@@ -3,10 +3,10 @@
  * Keeps Character Lines and Player Choices neatly spaced and readable.
  */
 
-export const STATE_W = 240;
-export const STATE_H = 104;
-export const REPLY_W = 210;
-export const REPLY_H = 84;
+export const STATE_W = 256;
+export const STATE_H = 114;
+export const REPLY_W = 224;
+export const REPLY_H = 88;
 
 const H_GAP = 40;
 const V_GAP_STATE_TO_REPLY = 72;

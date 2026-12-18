@@ -134,7 +134,7 @@ export class DialogPlaytester {
     const states = (this.dlg && this.dlg.states) || [];
     if (!states.length) {
       if (plateWrap) plateWrap.hidden = true;
-      promptEl.innerHTML = `<div class="pt-muted">Open or create a scene to test it here.</div>`;
+      promptEl.innerHTML = `<div class="pt-muted">No scene open.</div>`;
       metaEl.innerHTML = "";
       repliesEl.innerHTML = "";
       return;
@@ -142,10 +142,7 @@ export class DialogPlaytester {
 
     if (this.ended) {
       if (plateWrap) plateWrap.hidden = true;
-      promptEl.innerHTML = `
-        <div class="pt-end-title">End of Conversation</div>
-        <div class="pt-muted">Click <strong>Restart</strong> to play through from Line 1 again.</div>
-      `;
+      promptEl.innerHTML = `<div class="pt-end-title">End</div>`;
       metaEl.innerHTML = this.notes.map((n) => `<div class="pt-note">${escapeHtml(n)}</div>`).join("");
       repliesEl.innerHTML = "";
       return;
@@ -154,10 +151,9 @@ export class DialogPlaytester {
     if (this.externalTarget) {
       if (plateWrap) plateWrap.hidden = true;
       promptEl.innerHTML = `
-        <div class="pt-end-title">Continues in ${escapeHtml(this.externalTarget.dlg.toLowerCase())}.dlg</div>
-        <div class="pt-muted">This choice switches to another dialog file (Line ${this.externalTarget.state + 1}).</div>
+        <div class="pt-end-title">${escapeHtml(this.externalTarget.dlg.toLowerCase())}.dlg</div>
         <button type="button" class="btn btn-sm btn-primary" data-pt-open-ext="${escapeHtml(this.externalTarget.dlg)}">
-          Open ${escapeHtml(this.externalTarget.dlg.toLowerCase())}.dlg
+          Open
         </button>
       `;
       metaEl.innerHTML = this.notes.map((n) => `<div class="pt-note">${escapeHtml(n)}</div>`).join("");
@@ -197,7 +193,7 @@ export class DialogPlaytester {
 
     const transitions = st.transitions || [];
     if (!transitions.length) {
-      repliesEl.innerHTML = `<div class="pt-muted">No player choices on this line yet.</div>`;
+      repliesEl.innerHTML = `<div class="pt-muted">No choices.</div>`;
       return;
     }
 

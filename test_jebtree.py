@@ -107,7 +107,8 @@ END
 
             with urllib.request.urlopen(f"{base}/") as r:
                 html = r.read().decode()
-                assert "JebTree" in html and "Write Game Dialog" in html
+                assert "JebTree" in html and "Load Game" in html
+                assert "connect-banner" not in html
 
             # Create new .dlg via API (must not touch .clproj)
             clproj_before = open(clproj_path, "rb").read()
